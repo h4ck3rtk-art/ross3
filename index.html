@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Ross Post Generator</title>
+<meta name="description" content="Create Instagram posts with text overlay">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ross Post">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --panel: #111111;
+    --surface: #181818;
+    --border: #242424;
+    --text: #f0f0f0;
+    --muted: #666;
+    --accent: #e8ff47;
+    --red: #ff4444;
+    --blue: #47d4ff;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    background: var(--bg); color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    width: 100%; min-height: 100dvh; -webkit-text-size-adjust: 100%;
+  }
+  body { display: flex; flex-direction: column; padding-top: var(--safe-top); padding-bottom: calc(72px + var(--safe-bottom)); }
+
+  header {
+    position: sticky; top: var(--safe-top); z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; height: 48px; border-bottom: 1px solid var(--border);
+    background: rgba(17,17,17,0.95); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 16px; letter-spacing: -0.5px; color: var(--accent); display: flex; align-items: center; gap: 6px; }
+  .logo span { color: var(--text); opacity: 0.5; font-weight: 700; }
+  .header-badge { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); padding: 3px 9px; border-radius: 20px; letter-spacing: 0.05em; }
+
+  .bottom-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 200;
+    display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 10px;
+    padding: 10px 16px; padding-bottom: max(10px, env(safe-area-inset-bottom));
+    background: rgba(10,10,10,0.97); border-top: 1px solid var(--border);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  }
+  .hashtag-btn {
+    width: 100%; padding: 0 20px; height: 48px; font-size: 14px; font-weight: 700;
+    font-family: 'Syne', sans-serif; letter-spacing: 0.03em; border-radius: 12px;
+    border: 1px solid rgba(255,105,180,0.4); cursor: pointer;
+    background: rgba(255,105,180,0.1); color: #ff69b4; transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px; -webkit-appearance: none;
+  }
+  .hashtag-btn:active { transform: scale(0.97); background: rgba(255,105,180,0.22); }
+  .hashtag-btn.copied { background: rgba(74,222,128,0.15); border-color: rgba(74,222,128,0.5); color: #4ade80; }
+
+  .save-btn {
+    width: 100%; padding: 0 16px; height: 48px; font-size: 13px; font-weight: 700;
+    font-family: 'Syne', sans-serif; letter-spacing: 0.03em; border-radius: 12px;
+    border: none; cursor: pointer; background: var(--accent); color: #000;
+    transition: all 0.15s; display: flex; align-items: center; justify-content: center;
+    gap: 6px; -webkit-appearance: none; white-space: nowrap;
+  }
+  .save-btn:active { transform: scale(0.97); background: #f5ff70; }
+  .save-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(10px);
+    z-index: 999; background: #1e1e1e; border: 1px solid var(--border); color: var(--text);
+    font-size: 13px; font-weight: 500; padding: 10px 18px; border-radius: 50px;
+    white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.warn { border-color: rgba(255,68,68,0.4); color: var(--red); }
+  .toast.ok   { border-color: rgba(74,222,128,0.4); color: #4ade80; }
+  .toast.info { border-color: rgba(71,212,255,0.4); color: var(--blue); }
+
+  .section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .section-label {
+    font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.12em;
+    color: var(--muted); text-transform: uppercase; margin-bottom: 12px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .section-label::before { content: ''; width: 3px; height: 3px; border-radius: 50%; background: var(--accent); display: inline-block; flex-shrink: 0; }
+
+  .img-upload-zone {
+    display: flex; align-items: center; gap: 10px; border: 2px dashed var(--border);
+    border-radius: 12px; padding: 12px 16px; cursor: pointer; transition: all 0.2s;
+    position: relative; overflow: hidden; min-height: 52px;
+  }
+  .img-upload-zone:active { border-color: var(--accent); background: rgba(232,255,71,0.04); }
+  .img-upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-icon { font-size: 20px; flex-shrink: 0; }
+  .upload-text { font-size: 12px; color: var(--muted); }
+  .upload-text strong { color: var(--accent); font-weight: 500; }
+
+  .bg-strip { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; overflow-y: hidden; padding-bottom: 3px; -webkit-overflow-scrolling: touch; }
+  .bg-strip:empty { display: none; }
+  .bg-thumb { width: 52px; height: 52px; border-radius: 9px; object-fit: cover; cursor: pointer; border: 2px solid transparent; filter: grayscale(100%); transition: border-color 0.15s, transform 0.1s; flex-shrink: 0; }
+  .bg-thumb:active { transform: scale(0.95); }
+  .bg-thumb.active { border-color: var(--accent); filter: grayscale(60%); }
+
+  .clear-img-btn {
+    display: none; margin-top: 10px; width: 100%; padding: 9px; font-size: 12px; font-weight: 500;
+    font-family: 'DM Sans', sans-serif; border-radius: 9px; border: 1px solid rgba(255,68,68,0.3);
+    cursor: pointer; background: transparent; color: var(--red); transition: background 0.15s;
+    min-height: 44px; -webkit-appearance: none;
+  }
+  .clear-img-btn:active { background: rgba(255,68,68,0.1); }
+
+  /* ── OCR ZONE ── */
+  .ocr-zone {
+    border: 2px dashed rgba(71,212,255,0.3); border-radius: 12px;
+    padding: 18px 16px; cursor: pointer; position: relative; transition: all 0.2s;
+    background: rgba(71,212,255,0.03); text-align: center; overflow: hidden;
+  }
+  .ocr-zone.drag-over { border-color: var(--blue); background: rgba(71,212,255,0.08); }
+  .ocr-zone.has-file { border-color: rgba(71,212,255,0.5); background: rgba(71,212,255,0.05); }
+  .ocr-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .ocr-icon { font-size: 22px; margin-bottom: 6px; }
+  .ocr-title { font-size: 13px; font-weight: 500; color: var(--blue); }
+  .ocr-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .ocr-preview { display: none; width: 100%; max-height: 120px; object-fit: contain; border-radius: 8px; border: 1px solid var(--border); margin-top: 10px; }
+  .ocr-file-name { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--blue); margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: none; }
+  .ocr-clear-btn {
+    display: none; margin-top: 8px; padding: 6px 14px; font-size: 11px; font-weight: 500;
+    font-family: 'DM Sans', sans-serif; border-radius: 8px; border: 1px solid rgba(255,68,68,0.3);
+    cursor: pointer; background: transparent; color: var(--red); -webkit-appearance: none; min-height: 36px;
+  }
+  .ocr-clear-btn:active { background: rgba(255,68,68,0.1); }
+
+  /* progress overlay shown on save */
+  .ocr-progress-wrap { display: none; margin-top: 8px; background: var(--surface); border-radius: 999px; height: 4px; overflow: hidden; }
+  .ocr-progress-bar { height: 100%; background: var(--blue); border-radius: 999px; width: 0%; transition: width 0.2s; }
+  .ocr-status { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--muted); margin-top: 6px; min-height: 14px; }
+
+  textarea {
+    width: 100%; height: 110px; font-size: 14px; font-family: 'DM Sans', sans-serif;
+    padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+    outline: none; resize: none; background: var(--surface); color: var(--text);
+    line-height: 1.6; transition: border-color 0.2s; display: block; -webkit-appearance: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+
+  .text-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .ghost-btn {
+    flex: 1; padding: 10px 12px; font-size: 12px; font-weight: 500; font-family: 'DM Sans', sans-serif;
+    border-radius: 9px; border: 1px solid var(--border); cursor: pointer; background: transparent;
+    transition: all 0.15s; min-height: 44px; display: flex; align-items: center; justify-content: center; -webkit-appearance: none;
+  }
+  #clearBtn { color: var(--red); border-color: rgba(255,68,68,0.3); }
+  #clearBtn:active { background: rgba(255,68,68,0.1); }
+  #pasteBtn { color: var(--blue); border-color: rgba(71,212,255,0.3); }
+  #pasteBtn:active { background: rgba(71,212,255,0.1); }
+
+  .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .control-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .ctrl-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }
+  .ctrl-btns { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .ctrl-value { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500; color: var(--accent); line-height: 1; text-align: center; flex: 1; }
+  .spin-btn {
+    width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-size: 22px; font-weight: 300; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: all 0.1s;
+    flex-shrink: 0; user-select: none; -webkit-user-select: none; -webkit-appearance: none;
+  }
+  .spin-btn:active { transform: scale(0.88); background: rgba(232,255,71,0.1); border-color: var(--accent); color: var(--accent); }
+
+  /* Install banner */
+  #installBanner {
+    display: none; align-items: center; justify-content: space-between;
+    padding: 10px 16px; background: rgba(232,255,71,0.07); border-bottom: 1px solid rgba(232,255,71,0.15);
+    gap: 10px;
+  }
+  .install-text { font-size: 12px; color: var(--accent); }
+  .install-btn {
+    padding: 6px 14px; font-size: 12px; font-weight: 700; font-family: 'Syne', sans-serif;
+    border-radius: 8px; border: 1px solid var(--accent); cursor: pointer;
+    background: transparent; color: var(--accent); white-space: nowrap; flex-shrink: 0; -webkit-appearance: none;
+  }
+  .install-dismiss { font-size: 18px; color: var(--muted); cursor: pointer; flex-shrink: 0; background: none; border: none; }
+
+  canvas { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">ROSS <span>/</span> POST GEN</div>
+  <div class="header-badge">1080 × 1920</div>
+</header>
+
+<!-- PWA Install Banner -->
+<div id="installBanner">
+  <span class="install-text">Add to Home Screen for offline use</span>
+  <button class="install-btn" id="installBtn">Install</button>
+  <button class="install-dismiss" id="dismissInstall">×</button>
+</div>
+
+<!-- BACKGROUND IMAGES -->
+<div class="section">
+  <div class="section-label">Background Images</div>
+  <label class="img-upload-zone">
+    <input type="file" id="bgFileInput" accept="image/*" multiple>
+    <div class="upload-icon">🖼</div>
+    <div class="upload-text">Tap to add · <strong>Multiple OK</strong></div>
+  </label>
+  <div class="bg-strip" id="bgStrip"></div>
+  <button class="clear-img-btn" id="clearImgBtn">✕ Remove All Images</button>
+</div>
+
+<!-- OCR SCREENSHOT -->
+<div class="section">
+  <div class="section-label">Screenshot to Extract</div>
+  <div class="ocr-zone" id="ocrZone">
+    <input type="file" id="ocrFileInput" accept="image/*">
+    <div id="ocrPlaceholder">
+      <div class="ocr-icon">📷</div>
+      <div class="ocr-title">Drop / tap / paste screenshot</div>
+      <div class="ocr-sub">Text will be extracted automatically on Save</div>
+    </div>
+    <img class="ocr-preview" id="ocrPreview">
+  </div>
+  <div class="ocr-file-name" id="ocrFileName"></div>
+  <button class="ocr-clear-btn" id="ocrClearBtn">✕ Remove screenshot</button>
+  <div class="ocr-progress-wrap" id="ocrProgressWrap">
+    <div class="ocr-progress-bar" id="ocrProgressBar"></div>
+  </div>
+  <div class="ocr-status" id="ocrStatus"></div>
+</div>
+
+<!-- TEXT CONTENT -->
+<div class="section">
+  <div class="section-label">Text Content</div>
+  <textarea id="textInput" placeholder="Type here — or load a screenshot above and hit Save"></textarea>
+  <div class="text-actions">
+    <button class="ghost-btn" id="clearBtn">✕ Clear</button>
+    <button class="ghost-btn" id="pasteBtn">⎘ Paste</button>
+  </div>
+</div>
+
+<!-- CONTROLS -->
+<div class="section">
+  <div class="section-label">Typography & Effects</div>
+  <div class="controls-grid">
+    <div class="control-card">
+      <span class="ctrl-label">Font Size</span>
+      <div class="ctrl-btns">
+        <button class="spin-btn" id="fontDec">−</button>
+        <span class="ctrl-value" id="sizeValue">82</span>
+        <button class="spin-btn" id="fontInc">+</button>
+      </div>
+    </div>
+    <div class="control-card">
+      <span class="ctrl-label">Blur</span>
+      <div class="ctrl-btns">
+        <button class="spin-btn" id="blurDec">−</button>
+        <span class="ctrl-value" id="blurValue">5</span>
+        <button class="spin-btn" id="blurInc">+</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="bottom-bar">
+  <button class="hashtag-btn" id="hashtagBtn">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/>
+      <line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>
+    </svg>
+    Copy Tags
+  </button>
+  <button class="save-btn" id="saveBtn">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+    </svg>
+    Save Post
+  </button>
+</div>
+
+<canvas id="canvas" width="1080" height="1920"></canvas>
+
+<script src="https://unpkg.com/tesseract.js@5.0.3/dist/tesseract.min.js"></script>
+<script>
+// ── STATE ──
+let bgImages = [], currentBgIndex = -1, fontSize = 82, blurAmount = 5;
+let ocrFile = null;
+
+// ── TOAST ──
+let toastTimer;
+function showToast(msg, type = 'warn') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function isIOS() {
+  return /iP(hone|ad|od)/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+// ── GRAYSCALE ──
+function toGrayscaleDataUrl(img) {
+  const o = document.createElement('canvas');
+  o.width = img.naturalWidth || img.width;
+  o.height = img.naturalHeight || img.height;
+  const oc = o.getContext('2d');
+  oc.drawImage(img, 0, 0);
+  const id = oc.getImageData(0, 0, o.width, o.height);
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const g = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+    d[i] = d[i+1] = d[i+2] = g;
+  }
+  oc.putImageData(id, 0, 0);
+  return o.toDataURL('image/jpeg', 0.92);
+}
+
+// ── BACKGROUND IMAGES ──
+function refreshClearImgBtn() {
+  document.getElementById('clearImgBtn').style.display = bgImages.length ? 'block' : 'none';
+}
+
+function addThumbnail(dataUrl, index) {
+  const img = document.createElement('img');
+  img.src = dataUrl; img.className = 'bg-thumb'; img.dataset.index = index;
+  img.addEventListener('click', () => {
+    currentBgIndex = index;
+    document.querySelectorAll('.bg-thumb').forEach(t => t.classList.remove('active'));
+    img.classList.add('active');
+    generateImage();
+  });
+  document.getElementById('bgStrip').appendChild(img);
+}
+
+document.getElementById('bgFileInput').addEventListener('change', e => {
+  Array.from(e.target.files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const tmp = new Image();
+      tmp.onload = () => {
+        const grayUrl = toGrayscaleDataUrl(tmp);
+        const index = bgImages.length;
+        bgImages.push(grayUrl);
+        addThumbnail(grayUrl, index);
+        if (bgImages.length === 1) { currentBgIndex = 0; document.querySelector('.bg-thumb')?.classList.add('active'); }
+        refreshClearImgBtn(); generateImage(); showToast('Image added ✓', 'ok');
+      };
+      tmp.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  e.target.value = '';
+});
+
+document.getElementById('clearImgBtn').addEventListener('click', () => {
+  bgImages = []; currentBgIndex = -1;
+  document.getElementById('bgStrip').innerHTML = '';
+  refreshClearImgBtn(); generateImage(); showToast('Images cleared', 'ok');
+});
+
+// ── OCR SCREENSHOT LOAD ──
+function setOcrFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  ocrFile = file;
+  const url = URL.createObjectURL(file);
+  const preview = document.getElementById('ocrPreview');
+  preview.src = url; preview.style.display = 'block';
+  document.getElementById('ocrPlaceholder').style.display = 'none';
+  document.getElementById('ocrFileName').style.display = 'block';
+  document.getElementById('ocrFileName').textContent = file.name || 'screenshot.png';
+  document.getElementById('ocrClearBtn').style.display = 'block';
+  document.getElementById('ocrZone').classList.add('has-file');
+  document.getElementById('ocrStatus').textContent = 'Ready — hit Save to extract & generate';
+  document.getElementById('ocrProgressWrap').style.display = 'none';
+  document.getElementById('ocrProgressBar').style.width = '0%';
+}
+
+function clearOcrFile() {
+  ocrFile = null;
+  document.getElementById('ocrPreview').style.display = 'none';
+  document.getElementById('ocrPreview').src = '';
+  document.getElementById('ocrPlaceholder').style.display = 'block';
+  document.getElementById('ocrFileName').style.display = 'none';
+  document.getElementById('ocrClearBtn').style.display = 'none';
+  document.getElementById('ocrZone').classList.remove('has-file');
+  document.getElementById('ocrStatus').textContent = '';
+  document.getElementById('ocrProgressWrap').style.display = 'none';
+}
+
+document.getElementById('ocrFileInput').addEventListener('change', e => { setOcrFile(e.target.files[0]); e.target.value = ''; });
+document.getElementById('ocrClearBtn').addEventListener('click', clearOcrFile);
+
+const ocrZone = document.getElementById('ocrZone');
+ocrZone.addEventListener('dragover', e => { e.preventDefault(); ocrZone.classList.add('drag-over'); });
+ocrZone.addEventListener('dragleave', () => ocrZone.classList.remove('drag-over'));
+ocrZone.addEventListener('drop', e => { e.preventDefault(); ocrZone.classList.remove('drag-over'); setOcrFile(e.dataTransfer.files[0]); });
+
+// Paste anywhere
+document.addEventListener('paste', e => {
+  for (const item of (e.clipboardData?.items || [])) {
+    if (item.type.startsWith('image/')) {
+      setOcrFile(item.getAsFile());
+      showToast('Screenshot loaded — tap Save', 'info');
+      break;
+    }
+  }
+});
+
+// ── OCR EXTRACTION ──
+async function runOCR() {
+  const progressWrap = document.getElementById('ocrProgressWrap');
+  const progressBar = document.getElementById('ocrProgressBar');
+  const statusEl = document.getElementById('ocrStatus');
+
+  progressWrap.style.display = 'block';
+  progressBar.style.width = '0%';
+  statusEl.textContent = 'Loading OCR engine…';
+
+  const worker = await Tesseract.createWorker('eng', 1, {
+    logger: m => {
+      if (m.status === 'recognizing text') {
+        const pct = Math.round((m.progress || 0) * 100);
+        progressBar.style.width = pct + '%';
+        statusEl.textContent = `Scanning… ${pct}%`;
+      } else if (m.status) {
+        statusEl.textContent = m.status;
+      }
+    }
+  });
+
+  const { data } = await worker.recognize(ocrFile);
+  await worker.terminate();
+
+  progressBar.style.width = '100%';
+  const extracted = data.text.trim();
+  const conf = Math.round(data.confidence);
+
+  if (!extracted) throw new Error('No text detected — try a clearer screenshot');
+
+  document.getElementById('textInput').value = extracted;
+  statusEl.textContent = `Extracted · ${conf}% confidence`;
+  return extracted;
+}
+
+// ── CANVAS ──
+function drawGradient(ctx, cv) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
+
+function drawBackground(ctx, cv) {
+  return new Promise(resolve => {
+    if (currentBgIndex >= 0 && bgImages[currentBgIndex]) {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.max(cv.width / img.width, cv.height / img.height);
+        const dw = img.width * scale, dh = img.height * scale;
+        const ox = (cv.width - dw) / 2, oy = (cv.height - dh) / 2;
+        if (blurAmount > 0) {
+          const blurPx = Math.round(Math.pow(blurAmount / 10, 2) * 20);
+          ctx.save();
+          ctx.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+          const pad = blurPx * 2;
+          ctx.drawImage(img, ox - pad, oy - pad, dw + pad*2, dh + pad*2);
+          ctx.restore();
+        } else {
+          ctx.drawImage(img, ox, oy, dw, dh);
+        }
+        resolve();
+      };
+      img.onerror = () => { drawGradient(ctx, cv); resolve(); };
+      img.src = bgImages[currentBgIndex];
+    } else { drawGradient(ctx, cv); resolve(); }
+  });
+}
+
+function wrapText(ctx, text, maxWidth) {
+  const words = text.split(' '), lines = [];
+  let cur = words[0];
+  for (let i = 1; i < words.length; i++) {
+    if (ctx.measureText(cur + ' ' + words[i]).width < maxWidth) cur += ' ' + words[i];
+    else { lines.push(cur); cur = words[i]; }
+  }
+  lines.push(cur);
+  return lines;
+}
+
+function drawWatermark(ctx, cv) {
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = '#fff';
+  ctx.font = `32px "DM Sans",sans-serif`;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  ctx.fillText('@ross.richard59 🔥', cv.width - 50, cv.height - 40);
+  ctx.globalAlpha = 1;
+}
+
+async function generateImage() {
+  const cv = document.getElementById('canvas');
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  await drawBackground(ctx, cv);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  const text = document.getElementById('textInput').value.trim();
+  if (text) {
+    let fs = fontSize;
+    ctx.fillStyle = '#F5F5F5'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `${fs}px "DM Sans",system-ui,sans-serif`;
+    const maxWidth = cv.width * 0.82;
+    let allLines = [];
+    text.split('\n').forEach(para => {
+      if (!para.trim()) { allLines.push(''); return; }
+      allLines = allLines.concat(wrapText(ctx, para, maxWidth));
+    });
+    while (allLines.some(l => l && ctx.measureText(l).width > maxWidth) && fs > 38) {
+      fs -= 2; ctx.font = `${fs}px "DM Sans",system-ui,sans-serif`;
+    }
+    const lineH = fs * 1.28, totalH = allLines.length * lineH;
+    const startY = (cv.height - totalH) / 2 + lineH * 0.4;
+    allLines.forEach((line, i) => { if (!line) return; ctx.fillText(line, cv.width / 2, startY + i * lineH); });
+  }
+  drawWatermark(ctx, cv);
+  return cv.toDataURL('image/png');
+}
+
+// ── SAVE BUTTON — OCR + GENERATE + DOWNLOAD ──
+document.getElementById('saveBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  const origHTML = btn.innerHTML;
+
+  try {
+    // Step 1: If screenshot loaded, OCR first
+    if (ocrFile) {
+      btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Scanning…`;
+      showToast('Extracting text from screenshot…', 'info');
+      await runOCR();
+    }
+
+    // Step 2: Check we have text
+    const text = document.getElementById('textInput').value.trim();
+    if (!text) { showToast('No text found — add text or screenshot', 'warn'); btn.disabled = false; btn.innerHTML = origHTML; return; }
+
+    // Step 3: Generate image
+    btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Generating…`;
+    const dataUrl = await generateImage();
+
+    // Step 4: Save
+    btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Saving…`;
+
+    if (isIOS() && navigator.share) {
+      try {
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], 'ross-post.png', { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'Ross Post' });
+          showToast('Shared successfully!', 'ok');
+          return;
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') { showToast('Cancelled', ''); return; }
+      }
+    }
+
+    const link = document.createElement('a');
+    link.download = 'ross-post.png';
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('Post saved! ✓', 'ok');
+
+  } catch (err) {
+    showToast(err.message || 'Something went wrong', 'warn');
+    document.getElementById('ocrStatus').textContent = err.message || 'Failed';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = origHTML;
+  }
+});
+
+// ── CONTROLS ──
+document.getElementById('fontInc').addEventListener('click', () => { if (fontSize < 160) { fontSize += 2; document.getElementById('sizeValue').textContent = fontSize; generateImage(); } });
+document.getElementById('fontDec').addEventListener('click', () => { if (fontSize > 24) { fontSize -= 2; document.getElementById('sizeValue').textContent = fontSize; generateImage(); } });
+document.getElementById('blurInc').addEventListener('click', () => { if (blurAmount < 20) { blurAmount++; document.getElementById('blurValue').textContent = blurAmount; generateImage(); } });
+document.getElementById('blurDec').addEventListener('click', () => { if (blurAmount > 0) { blurAmount--; document.getElementById('blurValue').textContent = blurAmount; generateImage(); } });
+document.getElementById('clearBtn').addEventListener('click', () => { document.getElementById('textInput').value = ''; generateImage(); });
+document.getElementById('pasteBtn').addEventListener('click', async () => {
+  try { const t = await navigator.clipboard.readText(); document.getElementById('textInput').value = t; generateImage(); showToast('Pasted!', 'ok'); }
+  catch { showToast('Clipboard access denied', 'warn'); }
+});
+document.getElementById('textInput').addEventListener('input', () => generateImage());
+
+// ── HASHTAGS ──
+const nsfwHashtags = [
+  "#nsfw","#onlyfans","#horny","#lewd","#thicc","#boobs","#ass","#pussy","#dick","#cum",
+  "#creampie","#blowjob","#deepthroat","#anal","#hentai","#ahegao","#ecchi","#bdsm",
+  "#bondage","#milf","#daddy","#mommy","#lingerie","#nude","#naked","#thot","#e-girl",
+  "#nsfwart","#femboy","#yaoi","#yuri","#lesbian","#squirting","#orgasm","#pawg","#bbw",
+  "#breeding","#cnc","#freeuse","#ddlg","#petplay","#futanari","#futa","#succubus",
+  "#smut","#dirtytalk","#sexting","#nudes","#exhibitionist","#kink","#fetish","#spanking",
+  "#pegging","#strapon","#footfetish","#praisekink","#degradation","#brat","#femdom",
+  "#maledom","#taboo","#agegap","#findom","#sugarbaby","#sugardaddy","#shibari",
+  "#latex","#corset","#stockings","#thong","#microbikini","#underboob","#sideboob",
+  "#bigass","#bigboobs","#curvy","#thick","#petite","#vibrator","#dildo","#edging",
+  "#teasing","#sub","#dom","#submissive","#kinky","#animegirl","#dominant","#babygirl",
+  "#waifu","#nsfwcommunity","#nsfwcontent","#bdsmcommunity","#kinkcommunity","#lewdart"
+];
+const igHashtags = [
+  "#instagood","#photooftheday","#fashion","#beautiful","#happy","#cute","#picoftheday",
+  "#selfie","#art","#instadaily","#style","#smile","#food","#instalike","#likeforlike",
+  "#family","#travel","#fitness","#nofilter","#life","#beauty","#music","#ootd","#makeup",
+  "#amazing","#instamood","#bestoftheday","#motivation","#cool","#sunset","#beach","#model",
+  "#photography","#night","#love","#pretty","#hot","#summer","#fun","#throwback",
+  "#instalove","#sky","#lifestyle","#sexy","#inspiration","#sun","#hair","#selfies",
+  "#look","#nails","#eyes","#lips","#body","#curves","#lingerie","#boudoir","#glamour",
+  "#pose","#photoshoot","#sensual","#alluring","#bold","#fierce","#confidence","#empowered",
+  "#bodypositivity","#selflove","#portraitphotography","#vibes","#mood","#aesthetic",
+  "#darkesthetic","#altgirl","#inkedgirls","#tattooed","#alternative","#grunge",
+  "#pinup","#retro","#vintage","#babe","#goddess","#queen","#baddie",
+  "#explore","#viral","#trending","#fyp","#reels","#instareels"
+];
+function pickRandom(arr, n) { return [...arr].sort(() => 0.5 - Math.random()).slice(0, n); }
+document.getElementById('hashtagBtn').addEventListener('click', async () => {
+  const tags = [...pickRandom(nsfwHashtags, 3), ...pickRandom(igHashtags, 2)].join(' ');
+  try {
+    await navigator.clipboard.writeText(tags);
+    const btn = document.getElementById('hashtagBtn');
+    const orig = btn.innerHTML;
+    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Copied`;
+    btn.classList.add('copied');
+    showToast('Hashtags copied!', 'ok');
+    setTimeout(() => { btn.innerHTML = orig; btn.classList.remove('copied'); }, 2000);
+  } catch { showToast('Failed to copy', 'warn'); }
+});
+
+// iOS save label
+if (isIOS() && navigator.share) {
+  document.getElementById('saveBtn').innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg> Save Post`;
+}
+
+// ── PWA INSTALL ──
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredPrompt = e;
+  document.getElementById('installBanner').style.display = 'flex';
+});
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('installBanner').style.display = 'none';
+  if (outcome === 'accepted') showToast('App installed!', 'ok');
+});
+document.getElementById('dismissInstall').addEventListener('click', () => {
+  document.getElementById('installBanner').style.display = 'none';
+});
+
+// ── SERVICE WORKER ──
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+generateImage();
+</script>
+</body>
+</html>
